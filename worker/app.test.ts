@@ -7,6 +7,12 @@ const env = {
 };
 
 describe("Workers/Hono route surface", () => {
+  test("applies baseline security headers to API responses", async () => {
+    const response = await app.request("https://example.test/api/health", {}, env);
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(response.headers.get("x-frame-options")).toBe("DENY");
+  });
+
   test("health route runs on the Worker entry without Node runtime APIs", async () => {
     const response = await app.request("https://example.test/api/health", {}, env);
     expect(response.status).toBe(200);
