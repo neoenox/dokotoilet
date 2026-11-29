@@ -428,10 +428,14 @@ app.get("/api/community/toilets", async (c) => {
       "X-Data-Integrity-Warning",
       "malformed-community-facility-records"
     );
+    c.header("X-Malformed-Community-Records", String(malformedCount));
   }
   return c.json({
     toilets,
     externalReviews: await store.getExternalReviews(),
+    ...(malformedCount > 0
+      ? { integrityWarnings: { malformedCommunityFacilityRecords: malformedCount } }
+      : {}),
   });
 });
 
