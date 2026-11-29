@@ -5,6 +5,7 @@
 // provisioned here; deployment/cutover remains a separate operational gate.
 
 import { Hono } from "hono";
+import { secureHeaders } from "hono/secure-headers";
 import type { D1Database, KVNamespace } from "@cloudflare/workers-types";
 
 import { canonicalizeExternalFacilityId } from "../src/lib/facilityIds";
@@ -48,6 +49,8 @@ type Variables = {
 };
 
 const app = new Hono<{ Bindings: WorkerEnv; Variables: Variables }>();
+
+app.use("/api/*", secureHeaders({ xFrameOptions: "DENY" }));
 
 const encoder = new TextEncoder();
 
