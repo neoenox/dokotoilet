@@ -50,7 +50,7 @@ type Variables = {
 
 const app = new Hono<{ Bindings: WorkerEnv; Variables: Variables }>();
 
-app.use("/api/*", secureHeaders());
+app.use("/api/*", secureHeaders({ xFrameOptions: "DENY" }));
 
 const encoder = new TextEncoder();
 
