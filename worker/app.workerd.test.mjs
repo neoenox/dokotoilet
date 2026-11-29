@@ -43,6 +43,77 @@ describe("Workers runtime integration", () => {
       externalReviews: {},
     });
   });
+
+  test("reports malformed D1 facility rows while retaining valid rows", async () => {
+    const validId = "community-integrity-valid-test";
+    const malformedId = "community-integrity-malformed-test";
+    const valid = {
+      id: validId,
+      name: "Integrity test fixture",
+      facilityType: "test",
+      category: "park",
+      dataSource: "community",
+      lat: 35.0,
+      lng: 139.0,
+      address: "",
+      equipmentScore: null,
+      equipmentGrade: null,
+      reviews: [],
+      reviewCount: 0,
+    };
+    await env.DB.prepare("DELETE FROM community_toilets WHERE facility_id IN (?, ?)")
+      .bind(validId, malformedId)
+      .run();
+    try {
+      await env.DB.prepare(
+        "INSERT INTO community_toilets (facility_id, name, category, lat, lng, address, description, data_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+      ).bind(
+        validId,
+        valid.name,
+        valid.category,
+        valid.lat,
+        valid.lng,
+        valid.address,
+        "",
+        JSON.stringify(valid),
+        "2026-11-30T00:00:00.000Z"
+      ).run();
+      await env.DB.prepare(
+        "INSERT INTO community_toilets (facility_id, name, category, lat, lng, address, description, data_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+      ).bind(
+        malformedId,
+        "Malformed fixture",
+        "park",
+        35.1,
+        139.1,
+        "",
+        "",
+        "{not-json",
+        "2026-11-30T00:00:01.000Z"
+      ).run();
+
+      const response = await app.request(
+        "https://example.test/api/community/toilets",
+        {},
+        env
+      );
+      expect(response.status).toBe(200);
+      expect(response.headers.get("x-data-integrity-warning")).toBe(
+        "malformed-community-facility-records"
+      );
+      expect(response.headers.get("x-malformed-community-records")).toBe("1");
+      const body = await response.json();
+      expect(body.integrityWarnings).toEqual({
+        malformedCommunityFacilityRecords: 1,
+      });
+      expect(body.toilets.map((item) => item.id)).toContain(validId);
+      expect(body.toilets.map((item) => item.id)).not.toContain(malformedId);
+    } finally {
+      await env.DB.prepare("DELETE FROM community_toilets WHERE facility_id IN (?, ?)")
+        .bind(validId, malformedId)
+        .run();
+    }
+  });
 });
 
 describe("curated manual external facilities", () => {
